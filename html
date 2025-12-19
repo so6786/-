@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <style>
+    /* === 基本スタイル === */
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f0f4f8; margin: 0; padding: 0; color: #333; }
+    .container { max-width: 800px; margin: 0 auto; padding: 15px; }
+    button { cursor: pointer; font-family: inherit; }
+    
+    /* ログイン・ロード画面 */
+    #loading-view { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #fff; display: flex; justify-content: center; align-items: center; z-index: 9999; }
+    #login-view { display: none; justify-content: center; align-items: center; height: 100vh; background: #cce5ff; }
+    .login-box { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); text-align: center; width: 85%; max-width: 350px; }
+    .login-box input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; }
+    .login-box button { width: 100%; padding: 12px; background: #007bff; color: white; border: none; border-radius: 8px; font-weight: bold; margin-top: 10px; }
+    .error-msg { color: red; font-size: 14px; margin-top: 10px; }
+
+    /* ヘッダー */
+    #main-container { display: none; padding-bottom: 20px; }
+    /* ★変更: ヘッダーバーの配置を調整 */
+    .header-bar { 
+      display: flex; 
+      justify-content: space-between; 
+      align-items: center; 
+      padding: 10px 20px; 
+      background: white; 
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05); 
+      position: sticky; 
+      top: 0; 
+      z-index: 100; 
+    }
+    .logout-link { font-size: 0.9em; color: #999; text-decoration: underline; cursor: pointer; }
+
+    /* ★追加: 管理者表示のスタイル */
+    .admin-role { 
+      font-size: 0.7em; 
+      font-weight: bold; 
+      color: #d32f2f; /* 赤系 */
+      margin-left: 5px; 
+      padding: 2px 6px;
+      border: 1px solid #d32f2f;
+      border-radius: 4px;
+      vertical-align: middle;
+      display: inline-block;
+      line-height: 1;
+    }
+
+    /* ★追加: ヘッダー内のデータ管理ボタンのスタイル */
+    .admin-link-btn {
+      font-size: 0.9em;
+      color: #007bff;
+      text-decoration: none;
+      padding: 5px 10px;
+      border: 1px solid #007bff;
+      border-radius: 15px;
+      transition: background 0.2s;
+      white-space: nowrap; /* 折り返し防止 */
+    }
+    .admin-link-btn:hover {
+      background: #e6f2ff;
+    }
+
+    /* ポータルメニュー */
+    #portal-view { display: block; }
+    .menu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 15px; margin-top: 20px; }
+    .menu-card { background: white; padding: 20px; border-radius: 15px; text-align: center; box-shadow: 0 2px 5px rgba(0,0,0,0.05); cursor: pointer; transition: transform 0.1s; }
+    .menu-card:active { transform: scale(0.98); }
+    .menu-icon { font-size: 30px; display: block; margin-bottom: 10px; }
+    .menu-title { font-weight: bold; font-size: 1.1em; }
+    .card-drill { border-top: 4px solid #4caf50; }
+    .card-chat { border-top: 4px solid #00c853; }
+
+    /* === 共通モーダル（チャット・ドリル選択用） === */
+    .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: center; }
+    .modal-box { background: white; width: 90%; max-width: 400px; padding: 20px; border-radius: 15px; text-align: center; box-shadow: 0 5px 15px rgba(0,0,0,0.3); max-height: 80vh; overflow-y: auto; }
+    .modal-title { margin-top: 0; color: #444; border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 15px; }
+    .modal-close-btn { background: #999; margin-top: 15px; color: white; border: none; padding: 8px 20px; border-radius: 20px; }
+    
+    /* 選択リストボタン */
+    .select-list-btn { display: block; width: 100%; padding: 15px; margin-bottom: 10px; background: #f8f9fa; border: 1px solid #ddd; border-radius: 10px; text-align: left; font-weight: bold; color: #333; font-size: 1.0em; box-sizing: border-box; cursor: pointer; }
+    .select-list-btn:hover { background: #e9ecef; }
+    .select-list-btn span { float: right; color: #aaa; }
+
+    /* アプリ画面共通 */
+    .app-view { display: none; }
+    .nav-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; }
+    .back-btn { background: #6c757d; color: white; border: none; padding: 5px 12px; border-radius: 15px; font-size: 0.9em; }
+    .action-btn { background: #007bff; color: white; border: none; padding: 8px 15px; border-radius: 5px; }
+
+    /* ドリル */
+    .quiz-card { border: 1px solid #eee; padding: 15px; margin-bottom: 15px; border-radius: 8px; background: white; }
+
+    /* チャットUI */
+    .chat-container { background: #7297b9; border-radius: 10px; height: 60vh; overflow-y: scroll; padding: 15px; display: flex; flex-direction: column; gap: 10px; border: 1px solid #ccc; }
+    .chat-bubble { max-width: 70%; padding: 8px 12px; border-radius: 15px; position: relative; font-size: 15px; line-height: 1.4; word-wrap: break-word; }
+    .chat-meta { font-size: 0.7em; margin-top: 4px; display: block; }
+    .msg-left { align-self: flex-start; }
+    .msg-left .sender-name { font-size: 0.75em; color: #fff; margin-bottom: 2px; margin-left: 2px; }
+    .msg-left .chat-bubble { background: #ffffff; color: #333; border-top-left-radius: 2px; }
+    .msg-left .chat-meta { color: #aaa; text-align: left; }
+    .msg-right { align-self: flex-end; }
+    .msg-right .sender-name { display: none; }
+    .msg-right .chat-bubble { background: #8de055; color: #000; border-top-right-radius: 2px; }
+    .msg-right .chat-meta { color: #558b2f; text-align: right; }
+    .chat-input-area { display: flex; gap: 10px; margin-top: 10px; background: white; padding: 10px; border-radius: 10px; box-shadow: 0 -2px 5px rgba(0,0,0,0.05); }
+    .chat-input-area textarea { flex: 1; height: 40px; border: 1px solid #ccc; border-radius: 20px; padding: 10px; resize: none; outline: none; }
+    .send-btn { background: #00c853; color: white; border: none; width: 50px; height: 50px; border-radius: 50%; font-size: 20px; display: flex; justify-content: center; align-items: center; cursor: pointer; }
+    
+    /* #admin-areaは削除 */
+  </style>
+</head>
+<body>
+
+  <div id="loading-view"><div style="color:#007bff; font-weight:bold;">↻ 読み込み中...</div></div>
+
+  <div id="login-view">
+    <div class="login-box">
+      <h2 style="color:#007bff; margin-bottom:20px;">まなびポータル</h2>
+      <input type="text" id="loginId" placeholder="ユーザーID">
+      <input type="password" id="loginPass" placeholder="パスワード">
+      <button onclick="tryLogin()">ログイン</button>
+      <div id="login-error" class="error-msg"></div>
+    </div>
+  </div>
+
+  <div id="main-container">
+    <div class="header-bar">
+      <div style="display:flex; align-items:center;">
+        👤 <span id="currentUserName"></span> <span id="admin-role" class="admin-role" style="display:none;"></span>
+      </div>
+      <div style="display:flex; align-items:center; gap: 15px;">
+        <div id="header-admin-link" style="display:none;">
+          <a id="sheet-link" href="#" target="_blank" class="admin-link-btn">管理</a>
+        </div>
+        <div class="logout-link" onclick="doLogout()">ログアウト</div>
+      </div>
+    </div>
+
+    <div class="container">
+      
+      <div id="portal-view">
+        
+        <h3 style="color:#555;">ホーム</h3>
+        <div class="menu-grid">
+          <div class="menu-card card-drill" onclick="showDrillSubjectModal()">
+            <span class="menu-icon">📝</span>
+            <div class="menu-title">ドリル</div>
+            <div style="font-size:0.8em; color:#999; margin-top:5px;">科目を選ぶ</div>
+          </div>
+          <div class="menu-card card-chat" onclick="showClassModal()">
+            <span class="menu-icon">💬</span>
+            <div class="menu-title">チャットルーム</div>
+            <div style="font-size:0.8em; color:#999; margin-top:5px;">クラスを選ぶ</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="common-modal" class="modal-overlay">
+        <div class="modal-box">
+          <h3 id="modal-title" class="modal-title">選択してください</h3>
+          <div id="modal-content-area"></div>
+          <button class="modal-close-btn" onclick="closeModal()">閉じる</button>
+        </div>
+      </div>
+
+      <div id="drill-view" class="app-view">
+        <div class="nav-bar">
+          <button class="back-btn" onclick="backToPortal()">＜ 戻る</button>
+          <span style="font-weight:bold; font-size:0.9em;">
+            <span id="drill-subject-label"></span> > <span id="drill-unit-label"></span>
+          </span>
+          <div style="width:50px;"></div>
+        </div>
+        <div id="quiz-container">読み込み中...</div>
+      </div>
+
+      <div id="chat-view" class="app-view">
+        <div class="nav-bar">
+          <button class="back-btn" onclick="backToPortal()">＜ 戻る</button>
+          <span style="font-weight:bold;"><span id="chatTitleClass"></span> ルーム</span>
+          <button class="back-btn" onclick="refreshChat()" style="background:#4dabf7; font-size:12px;">↻ 更新</button>
+        </div>
+        <div id="chat-box" class="chat-container"></div>
+        <div class="chat-input-area">
+          <textarea id="chatInput" placeholder="メッセージを入力"></textarea>
+          <button class="send-btn" onclick="sendChat()">➤</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+<script>
+  let currentUser = null;
+  let userClassList = [];
+  let drillMenuData = {};
+  let activeClassId = null;
+
+  const STORAGE_KEY = 'manabi_app_token_v3';
+
+  window.onload = function() {
+    const token = localStorage.getItem(STORAGE_KEY);
+    if (token) {
+      google.script.run.withSuccessHandler((res) => {
+        if (res.success) loginSuccess(res);
+        else { localStorage.removeItem(STORAGE_KEY); showLoginScreen(); }
+      }).resumeSession(token);
+    } else { showLoginScreen(); }
+  };
+
+  function showLoginScreen() {
+    document.getElementById('loading-view').style.display = 'none';
+    document.getElementById('login-view').style.display = 'flex';
+  }
+
+  function tryLogin() {
+    const id = document.getElementById('loginId').value;
+    const pass = document.getElementById('loginPass').value;
+    const errorDiv = document.getElementById('login-error');
+    if(!id || !pass) { errorDiv.innerText = "入力してください"; return; }
+    errorDiv.innerText = "認証中...";
+    google.script.run.withSuccessHandler((res) => {
+      if (res.success) {
+        localStorage.setItem(STORAGE_KEY, res.token);
+        loginSuccess(res);
+      } else {
+        errorDiv.innerText = res.message;
+      }
+    }).loginUser(id, pass);
+  }
+
+  function loginSuccess(res) {
+    currentUser = res.name;
+    userClassList = res.classList || [];
+    initPortal(res.name, res.role, res.url);
+  }
+
+  function doLogout() {
+    if(confirm('ログアウトしますか？')) {
+      localStorage.removeItem(STORAGE_KEY);
+      location.reload();
+    }
+  }
+
+  function initPortal(name, role, url) {
+    document.getElementById('loading-view').style.display = 'none';
+    document.getElementById('login-view').style.display = 'none';
+    document.getElementById('main-container').style.display = 'block';
+    document.getElementById('currentUserName').innerText = name;
+
+    // ★変更点: admin判定とヘッダー要素の表示
+    if (role === 'admin') {
+      document.getElementById('admin-role').innerText = '管理者';
+      document.getElementById('admin-role').style.display = 'inline-block';
+      
+      document.getElementById('header-admin-link').style.display = 'block';
+      document.getElementById('sheet-link').href = url;
+    } else {
+      document.getElementById('admin-role').style.display = 'none';
+      document.getElementById('header-admin-link').style.display = 'none';
+    }
+    
+    // ドリルメニューの構造を裏で取得しておく
+    google.script.run.withSuccessHandler((menu) => {
+      drillMenuData = menu;
+    }).getDrillMenu();
+  }
+
+  function backToPortal() {
+    document.querySelectorAll('.app-view').forEach(el => el.style.display = 'none');
+    document.getElementById('portal-view').style.display = 'block';
+    activeClassId = null;
+  }
+
+  /* === モーダル共通処理 === */
+  function closeModal() {
+    document.getElementById('common-modal').style.display = 'none';
+  }
+
+  /* === クラス選択（チャット） === */
+  function showClassModal() {
+    const modal = document.getElementById('common-modal');
+    const title = document.getElementById('modal-title');
+    const area = document.getElementById('modal-content-area');
+    
+    title.innerText = "チャットするクラスを選択";
+    area.innerHTML = '';
+
+    if(userClassList.length > 0) {
+      userClassList.forEach(clsName => {
+        const btn = document.createElement('button');
+        btn.className = 'select-list-btn';
+        btn.innerHTML = `💬 ${clsName} <span>➤</span>`;
+        btn.onclick = function() { closeModal(); openChat(clsName); };
+        area.appendChild(btn);
+      });
+    } else {
+      area.innerHTML = '<p style="color:#999;">所属クラスがありません</p>';
+    }
+    modal.style.display = 'flex';
+  }
+
+  /* === ドリル科目選択 === */
+  function showDrillSubjectModal() {
+    const modal = document.getElementById('common-modal');
+    const title = document.getElementById('modal-title');
+    const area = document.getElementById('modal-content-area');
+    
+    title.innerText = "科目を選択";
+    area.innerHTML = '';
+
+    const subjects = Object.keys(drillMenuData);
+    if(subjects.length > 0) {
+      subjects.forEach(subject => {
+        const btn = document.createElement('button');
+        btn.className = 'select-list-btn';
+        btn.innerHTML = `📘 ${subject} <span>➤</span>`;
+        btn.onclick = function() { showDrillUnitModal(subject); };
+        area.appendChild(btn);
+      });
+    } else {
+      area.innerHTML = '<p style="color:#999;">問題が登録されていません</p>';
+    }
+    modal.style.display = 'flex';
+  }
+
+  /* === ドリル単元選択 === */
+  function showDrillUnitModal(subject) {
+    const title = document.getElementById('modal-title');
+    const area = document.getElementById('modal-content-area');
+    
+    title.innerText = `${subject} > 単元を選択`;
+    area.innerHTML = '';
+
+    // 戻るボタン
+    const backBtn = document.createElement('button');
+    backBtn.className = 'select-list-btn';
+    backBtn.style.background = '#eee';
+    backBtn.innerText = '＜ 科目一覧に戻る';
+    backBtn.onclick = function() { showDrillSubjectModal(); };
+    area.appendChild(backBtn);
+
+    const units = drillMenuData[subject] || [];
+    units.forEach(unit => {
+      const btn = document.createElement('button');
+      btn.className = 'select-list-btn';
+      btn.innerHTML = `📝 ${unit} <span>START ➤</span>`;
+      btn.onclick = function() { 
+        closeModal();
+        startDrill(subject, unit); 
+      };
+      area.appendChild(btn);
+    });
+  }
+
+
+  /* === ドリル実行画面 === */
+  function startDrill(subject, unit) {
+    document.getElementById('portal-view').style.display = 'none';
+    document.getElementById('drill-view').style.display = 'block';
+    
+    document.getElementById('drill-subject-label').innerText = subject;
+    document.getElementById('drill-unit-label').innerText = unit;
+    document.getElementById('quiz-container').innerHTML = '<p style="text-align:center">問題を読み込んでいます...</p>';
+
+    google.script.run.withSuccessHandler(renderQuiz).getDrillQuestions(subject, unit);
+  }
+
+  function renderQuiz(questions) {
+    const container = document.getElementById('quiz-container');
+    container.innerHTML = '';
+    if(!questions.length) { container.innerHTML = '問題がありません'; return; }
+    
+    questions.forEach((q, index) => {
+      const div = document.createElement('div');
+      div.className = 'quiz-card';
+      div.innerHTML = `
+        <p><strong>Q${index + 1}:</strong> ${q.question}</p>
+        <input type="text" id="ans-${index}" placeholder="答え" style="width:60%; padding:8px; border:1px solid #ccc; border-radius:4px;">
+        <button class="action-btn" onclick="checkAnswer(${index}, '${q.answer}', '${q.explanation}')">決定</button>
+        <div id="fb-${index}" style="margin-top:10px; font-weight:bold;"></div>`;
+      container.appendChild(div);
+    });
+  }
+  function checkAnswer(index, correct, exp) {
+    const u = document.getElementById(`ans-${index}`).value;
+    const f = document.getElementById(`fb-${index}`);
+    f.innerHTML = (u.trim() === correct) ? `<span style="color:green">⭕ 正解！</span> ${exp}` : `<span style="color:red">❌ 残念...</span>`;
+  }
+
+  /* === チャット画面 === */
+  function openChat(classId) {
+    activeClassId = classId;
+    document.getElementById('portal-view').style.display = 'none';
+    document.getElementById('chat-view').style.display = 'block';
+    document.getElementById('chatTitleClass').innerText = classId;
+    document.getElementById('chat-box').innerHTML = '<p style="text-align:center;color:white;">読み込み中...</p>';
+    refreshChat();
+  }
+
+  function refreshChat() {
+    if(!activeClassId) return;
+    google.script.run.withSuccessHandler(renderChat).getSubmissions(activeClassId);
+  }
+
+  function sendChat() {
+    const content = document.getElementById('chatInput').value;
+    if(!content.trim() || !activeClassId) return;
+    document.getElementById('chatInput').disabled = true;
+    google.script.run.withSuccessHandler((data) => {
+      document.getElementById('chatInput').value = ''; 
+      document.getElementById('chatInput').disabled = false;
+      document.getElementById('chatInput').focus();
+      renderChat(data);
+    }).submitCard(currentUser, content, activeClassId);
+  }
+
+  function renderChat(messages) {
+    const box = document.getElementById('chat-box');
+    box.innerHTML = '';
+    if (messages.length === 0) {
+      box.innerHTML = '<p style="text-align:center; color:white; padding-top:20px;">まだメッセージはありません</p>';
+      return;
+    }
+    messages.forEach(msg => {
+      const isMe = (msg.name === currentUser);
+      const alignClass = isMe ? 'msg-right' : 'msg-left';
+      const div = document.createElement('div');
+      div.className = alignClass;
+      div.innerHTML = `
+        <div class="sender-name">${msg.name}</div>
+        <div class="chat-bubble">${escapeHtml(msg.content)}<span class="chat-meta">${msg.date}</span></div>
+      `;
+      box.appendChild(div);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function escapeHtml(str) {
+    if(!str) return '';
+    return str.replace(/[&<>"']/g, function(m) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
+    }).replace(/\n/g, '<br>');
+  }
+</script>
+
+</body>
+</html>
